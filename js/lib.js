@@ -20,18 +20,30 @@ const G = (id, level, make) => (GENS[id] ||= []).push({level, make});
 const split3 = s => { const [en, ru, sk] = s.split(' | ').map(x => x.trim()); return L(en, !ru || ru === '=' ? en : ru, !sk || sk === '=' ? en : sk); };
 
 /* One line per item, first characters give the kind:
-   theory:  h heading, p paragraph, l list item, c code, d diagram, th / tr table row (cells split by " ; ")
+   theory:  h heading, p paragraph, l list item, c code, d diagram, th / tr table row (cells split by " ; "),
+            r runnable example, w widget (js/live.js), ^ go to the end of the section with this English heading
    facts:   T term + definition, + true statement, - false statement, > explanation of the line above
    quiz:    ?level question, * right option, x wrong option
    sorting: % question, = key | category, @ key | item */
 function topic(id, title, src) {
-  const t = TOPICS[id] = {id, title: split3(title), theory: [], terms: [], yes: [], no: [], quiz: [], pools: []};
-  let last;
+  TOPICS[id] = {id, title: split3(title), theory: [], terms: [], yes: [], no: [], quiz: [], pools: []};
+  more(id, src);
+}
+
+// Adds lines to an existing topic; theory goes to the end or after the section chosen with ^.
+function more(id, src) {
+  const t = TOPICS[id], put = x => t.theory.splice(pos++, 0, x);
+  let last, pos = t.theory.length;
   for (const line of src.split('\n')) {
     if (!line.trim()) continue;
     const at = line.indexOf(' '), k = line.slice(0, at), v = line.slice(at + 1);
-    if (['h', 'p', 'l', 'th', 'tr'].includes(k)) t.theory.push({k, v: split3(v)});
-    else if (k === 'c' || k === 'd') t.theory.push({k, v});
+    if (['h', 'p', 'l', 'th', 'tr'].includes(k)) put({k, v: split3(v)});
+    else if ('cdrw'.includes(k)) put({k, v});
+    else if (k === '^') {
+      const i = t.theory.findIndex(x => x.k === 'h' && x.v.en === v), n = t.theory.findIndex((x, j) => j > i && x.k === 'h');
+      if (i < 0) throw Error(id + ': no section ' + v);
+      pos = n < 0 ? t.theory.length : n;
+    }
     else if (k === 'T') { const f = v.split(' | '); t.terms.push({term: split3(f.slice(0, 3).join(' | ')), def: split3(f.slice(3).join(' | '))}); }
     else if (k === '+') t.yes.push(last = {t: split3(v)});
     else if (k === '-') t.no.push(last = {t: split3(v)});
@@ -64,6 +76,7 @@ function mk(q, ans, wrong, expl, {code, open, fill} = {}) {
 const ASK = {
   term: L('Which term matches this description?', 'Какой термин соответствует описанию?', 'Ktorý pojem zodpovedá opisu?'),
   def: L('Which description is right for this term?', 'Какое описание подходит к термину?', 'Ktorý opis zodpovedá pojmu?'),
+  abbr: L('What does this abbreviation stand for?', 'Как расшифровывается сокращение?', 'Čo znamená táto skratka?'),
   tf: L('Is this statement true?', 'Верно ли утверждение?', 'Je toto tvrdenie pravdivé?'),
   one: L('Which statement is correct?', 'Какое утверждение верно?', 'Ktoré tvrdenie je správne?'),
   not: L('Which statement is INCORRECT?', 'Какое утверждение НЕВЕРНО?', 'Ktoré tvrdenie je NESPRÁVNE?'),
@@ -85,6 +98,7 @@ function makers(id) {
     {level: 2, w: 2, make: () => ({q: ASK.not, opts: shuffle([bad(pick(t.no)), ...sample(t.yes, 3).map(good)]).map(flip)})},
     {level: 3, w: 4, make: () => { const n = rnd(2, 3); return {q: ASK.all, multi: true, opts: shuffle([...sample(t.yes, n).map(good), ...sample(t.no, 5 - n).map(bad)])}; }},
   ];
+  if (abbrOf(id).length) out.push({level: 1, w: 2, make: () => { const x = pick(abbrOf(id)), o = sample(ABBR.filter(y => y !== x), 3); return {q: join(ASK.abbr, x.names[0], '\n\n'), opts: shuffle([x, ...o].map(y => ({t: y.full, ok: y === x, why: y === x ? undefined : y.names[0]}))), expl: x.def}; }});
   for (const level of [1, 2, 3]) {
     const qs = t.quiz.filter(q => q.level === level), gs = (GENS[id] || []).filter(g => g.level === level);
     if (qs.length) out.push({level, w: 2, make: () => { const x = pick(qs); return {q: x.q, opts: shuffle(x.opts), expl: x.why}; }});

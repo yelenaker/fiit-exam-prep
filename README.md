@@ -6,7 +6,7 @@
 
 [**Open the site →**](https://yelenaker.github.io/fiit-exam-prep/)
 
-![HTML](https://img.shields.io/badge/HTML-191919) ![CSS](https://img.shields.io/badge/CSS-191919) ![JavaScript](https://img.shields.io/badge/JavaScript-191919) ![No dependencies](https://img.shields.io/badge/dependencies-none-6b6b6b) ![Languages](https://img.shields.io/badge/languages-RU%20%C2%B7%20EN%20%C2%B7%20SK-6b6b6b)
+![HTML](https://img.shields.io/badge/HTML-191919) ![CSS](https://img.shields.io/badge/CSS-191919) ![JavaScript](https://img.shields.io/badge/JavaScript-191919) ![No build step](https://img.shields.io/badge/build%20step-none-6b6b6b) ![Languages](https://img.shields.io/badge/languages-RU%20%C2%B7%20EN%20%C2%B7%20SK-6b6b6b)
 
 <img src="docs/home.png" alt="Home page in English" width="760">
 
@@ -21,6 +21,9 @@ The faculty publishes the list of exam topics, but I found no sample questions f
 ## What it does
 
 - **Theory** for all 21 topics: explanations, diagrams, worked examples, common mistakes and a glossary with Slovak terms
+- **New words** explained in plain language where they first appear, plus a list of all abbreviations
+- **Runnable code** inside the theory: Python and SQL examples that can be edited and run in the browser
+- **Interactive tools**: step-by-step sorting, search trees, page replacement, subnets, candidate keys, critical path and more
 - **Practice** by topic and by difficulty, with an explanation for calculated answers and corrections for false statements
 - **Mock exam** with a timer and a separate score for each of the three parts
 - **Mistakes** are saved and can be repeated until they are answered correctly
@@ -30,6 +33,11 @@ The faculty publishes the list of exam topics, but I found no sample questions f
 <div align="center">
 <img src="docs/quiz.png" alt="SQL question with the answer and explanation" width="49%">
 <img src="docs/theory.png" alt="Theory page about pipelining in Slovak" width="49%">
+</div>
+
+<div align="center">
+<img src="docs/live.png" alt="SQL example with its result in the browser" width="49%">
+<img src="docs/tool.png" alt="Interactive binary search tree" width="49%">
 </div>
 
 ### On a phone
@@ -66,11 +74,13 @@ js/lib.js                 content format, question builder
 js/content-*.js           theory and facts in three languages
 js/gen.js                 question generators
 js/diagrams.js            SVG diagrams
+js/abbr.js, js/words.js   abbreviations and new words
+js/live.js                runnable examples and interactive tools
 js/app.js                 interface
 test.js                   checks for questions and calculations
 ```
 
-It is plain HTML, CSS and JavaScript, with no framework and no build step.
+It is plain HTML, CSS and JavaScript, with no framework and no build step. The Python and SQL examples use [Pyodide](https://pyodide.org) and [sql.js](https://sql.js.org), loaded from a CDN when code is first run.
 
 ```bash
 python -m http.server   # then open http://localhost:8000

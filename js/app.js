@@ -19,6 +19,7 @@ const UI = {
   mid: L('The two best parts average at least 75%, but one is below 75%. The wording of the rules is ambiguous here, so aim higher.', 'В среднем по двум лучшим частям есть 75%, но одна из них ниже. Правила здесь неоднозначны, так что цельтесь выше.', 'Priemer dvoch najlepších častí je aspoň 75 %, ale jedna je nižšie. Pravidlá sú tu nejednoznačné, cieľte vyššie.'),
   fail: L('Below 75% in the two best parts. Repeat the topics below.', 'Меньше 75% по двум лучшим частям. Повторите темы ниже.', 'Menej ako 75 % v dvoch najlepších častiach. Zopakujte si témy nižšie.'),
   review: L('Review', 'Разбор', 'Rozbor'), read: L('Read the theory', 'Читать теорию', 'Čítať teóriu'), again: L('New test', 'Новый тест', 'Nový test'), testTopic: L('Test this topic', 'Тест по теме', 'Test z témy'),
+  abbr: L('Abbreviations', 'Сокращения', 'Skratky'), news: L('New words', 'Новые слова', 'Nové slová'), abbrAll: L('All abbreviations', 'Все сокращения', 'Všetky skratky'),
   key: L('Key facts', 'Главное запомнить', 'Kľúčové fakty'), traps: L('Common mistakes', 'Частые ошибки', 'Časté chyby'), gloss: L('Glossary', 'Словарь терминов', 'Slovník pojmov'), nomist: L('No saved mistakes.', 'Сохранённых ошибок нет.', 'Žiadne uložené chyby.'),
 };
 const URLS = {
@@ -55,30 +56,35 @@ const PAGES = {
     <p id="err" role="alert"></p>${topicList(i => `<label><input type="checkbox" name="topic" value="${i}" checked> ${esc(tr(TOPICS[i].title))}</label>`)}
     <div class="row"><button class="primary">${t('start')}</button></div></form>`,
   exam: () => `<h1>${t('exam')}</h1><p>${t('rule')}</p><p class="mute">${t('examInfo')}</p><form id="f"><fieldset><legend>${t('perPart')}</legend>${chips('n', [[10, '10 · 45 ' + t('min')], [20, '20 · 90 ' + t('min')], [30, '30 · 135 ' + t('min')]], 20)}</fieldset><button class="primary">${t('start')}</button></form>`,
-  theory: id => TOPICS[id] ? theoryPage(id) : `<h1>${t('theory')}</h1>${topicList(i => `<a href="#/theory/${i}">${esc(tr(TOPICS[i].title))}</a>`)}`,
+  theory: id => TOPICS[id] ? theoryPage(id) : id === 'abbr' ? `<p class="mute small"><a href="#/theory">${t('theory')}</a></p><h1>${t('abbrAll')}</h1>${abbrList(ABBR)}` : `<h1>${t('theory')}</h1><p><a href="#/theory/abbr">${t('abbrAll')}</a></p>${topicList(i => `<a href="#/theory/${i}">${esc(tr(TOPICS[i].title))}</a>`)}`,
   quiz: () => !S ? PAGES.practice() : S.done ? resultPage() : quizPage(),
 };
 const topicList = f => Object.keys(PARTS).map(p => `<h3>${tr(PARTS[p])}</h3><ul class="list">${ids(p).map(i => `<li>${f(i)}</li>`).join('')}</ul>`).join('');
 const chips = (name, items, def) => `<div class="chips">${items.map(([v, s]) => `<label><input type="radio" name="${name}" value="${v}" ${v === def ? 'checked' : ''}>${s}</label>`).join('')}</div>`;
 
+const abbrList = a => `<dl>${a.map(x => `<dt>${esc(x.names[0])}${lang === 'ru' && x.names[1] ? ` (${esc(x.names[1])})` : ''} <span class="mute" lang="en">— ${esc(x.full)}</span></dt><dd>${esc(tr(x.def))}</dd>`).join('')}</dl>`;
 function theoryPage(id) {
   const T = TOPICS[id], all = ids(), n = all.indexOf(id);
   let h = '', open = '';
   const close = to => { if (open && open !== to) { h += {l: '</ul>', c: '</pre>', tr: '</table></div>'}[open]; open = ''; } };
-  for (const {k, v} of T.theory) {
+  const news = newWords(id);
+  T.theory.forEach(({k, v}, i) => {
     const g = k === 'th' ? 'tr' : k;
     close(k === 'th' ? '' : g);
-    if (k === 'h') h += `<h2>${tr(v)}</h2>`;
+    if (k === 'h') h += `<h2>${tr(v)}</h2>${news[i] ? `<details class="news" open><summary>${t('news')}</summary><ul>${news[i].map(w => `<li><strong>${esc(tr(w.name))}</strong>${w.full ? ` <span class="mute" lang="en">${esc(w.full)}</span>` : ''} — ${esc(tr(w.def))}</li>`).join('')}</ul></details>` : ''}`;
     if (k === 'p') h += `<p>${tr(v)}</p>`;
     if (k === 'd') h += `<figure>${DIAGRAMS[v]()}</figure>`;
+    if (k === 'r') h += liveBlock(v);
+    if (k === 'w') h += widgetBlock(v);
     if ('l c tr'.split(' ').includes(g) && open !== g) { h += {l: '<ul>', c: '<pre>', tr: '<div class="table"><table>'}[g]; open = g; }
     if (k === 'l') h += `<li>${tr(v)}</li>`;
     if (k === 'c') h += esc(v) + '\n';
     if (g === 'tr') h += `<tr>${tr(v).split(' ; ').map(c => k === 'th' ? `<th>${c}</th>` : `<td>${c}</td>`).join('')}</tr>`;
-  }
+  });
   close('');
   return `<article class="theory"><p class="mute small"><a href="#/theory">${t('theory')}</a> · ${tr(PARTS[id[0]])}</p><h1>${esc(tr(T.title))}</h1>
   <div class="row"><button class="primary" data-do="topic" data-id="${id}">${t('testTopic')}</button></div>${h}
+  ${abbrOf(id).length ? `<h2>${t('abbr')}</h2>${abbrList(abbrOf(id))}` : ''}
   <h2>${t('key')}</h2><ul>${T.yes.map(s => `<li>${esc(tr(s.t))}</li>`).join('')}</ul>
   <h2>${t('traps')}</h2><ul>${T.no.map(s => `<li><s class="mute">${esc(tr(s.t))}</s><br>${esc(tr(s.why))}</li>`).join('')}</ul>
   <h2>${t('gloss')}</h2><dl>${T.terms.map(x => `<dt>${esc(tr(x.term))}${lang !== 'sk' && x.term.sk !== tr(x.term) ? ` <span class="mute" lang="sk">— ${esc(x.term.sk)}</span>` : ''}</dt><dd>${esc(tr(x.def))}</dd>`).join('')}</dl>
@@ -169,12 +175,18 @@ const ACTIONS = {
   all: () => $$('[name=topic]').forEach(x => x.checked = true), none: () => $$('[name=topic]').forEach(x => x.checked = false),
   topic: el => startPractice([el.dataset.id], 0, 20),
   check: () => check(), dunno: () => check(true), next: () => move(1), back: () => move(-1), finish,
+  run: el => runBlock(el.closest('[data-live]')),
+  restore: el => { const b = el.closest('[data-live]'), n = b.dataset.live; delete edited[n]; b.querySelector('textarea').value = EXAMPLES[n][3].trim(); b.querySelector('.out').innerHTML = ''; },
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.lang) { if ($('#open')) readDraft(); lang = b.dataset.lang; store.set('lang', lang); const form = $('#f') && [...new FormData($('#f'))]; render(true); if (form) $$('#f input').forEach(x => x.checked = form.some(([k, v]) => k === x.name && v === x.value)); }
   else if (b.dataset.opt) { const i = +b.dataset.opt; draft = S.qs[S.i].multi ? (draft.includes(i) ? draft.filter(x => x !== i) : [...draft, i]) : [i]; if (S.mode === 'exam') { S.ans[S.i] = draft; saveS(); } render(true); $(`[data-opt="${i}"]`)?.focus(); }
   else if (b.dataset.do) ACTIONS[b.dataset.do](b);
+});
+document.addEventListener('input', e => {
+  if (e.target.dataset.key) widgetInput(e.target);
+  const box = e.target.closest('[data-live]'); if (box) edited[box.dataset.live] = e.target.value;
 });
 document.addEventListener('submit', e => {
   e.preventDefault(); const f = new FormData(e.target), n = +f.get('n');
